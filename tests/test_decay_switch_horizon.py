@@ -149,7 +149,7 @@ def run_experiment(prior=None):
             "arms": arms}
 
 
-def run_anchor_sensitivity(prior=None):
+def run_anchor_sensitivity(prior=None, *, switches=(4, 5), followup_prior=None):
     sys.path.insert(0, str(ROOT))
     from src import q_value, spreading_activation as ranker
 
@@ -179,7 +179,6 @@ def run_anchor_sensitivity(prior=None):
                 raise ValueError(f"r6 anchor order mismatch: {case}")
 
     daily = range(1, END_DAY + 1)
-    switches = (4, 5)
     schedules = {
         "baseline_once": (None, {END_DAY: "legacy"}),
         "corrected_daily_clean": (None, dict.fromkeys(daily, "corrected")),
@@ -189,6 +188,7 @@ def run_anchor_sensitivity(prior=None):
         ) for switch in switches},
     }
     arms, original_histories, matched = {}, {}, []
+    r7_matched = []
     pre_switch_checks, cross_map_checks = {}, {}
     for suffix, query_map in (("", queries), (ANCHOR_SUFFIX, changed_queries)):
         legacy_pre_graphs = {}
@@ -215,18 +215,37 @@ def run_anchor_sensitivity(prior=None):
                 matched.append(name)
             if any(row["ranked"][0]["score"] < ranker.TAU_GATE for row in endpoint["cases"]):
                 raise ValueError(f"Day-30 leader below confidence gate: {arm_name}")
+            if followup_prior is not None and arm_name in followup_prior["arms"]:
+                expected = followup_prior["arms"][arm_name]["snapshots"][str(END_DAY)]
+                if endpoint != expected:
+                    raise ValueError(f"r7 endpoint mismatch: {arm_name}")
+                r7_matched.append(arm_name)
             if suffix:
                 if history != original_histories[name]:
                     raise ValueError(f"Graph bytes differ across anchor maps: {name}")
                 cross_map_checks[arm_name] = sorted(history)
-                if switch is not None:
-                    for day in (switch - 1, switch):
-                        arm["snapshots"][day]["graph"] = json.loads(history[day])
             else:
                 original_histories[name] = history
+            if switch is not None and (suffix or followup_prior is not None):
+                for day in (switch - 1, switch):
+                    arm["snapshots"][day]["graph"] = json.loads(history[day])
             arms[arm_name] = arm
 
-    return {**measured, "queries_beacon_registry_0_97": changed_queries,
+    followup_checks = {}
+    if followup_prior is not None:
+        expected_r7 = set(arms) - {"migrate_at_6", "migrate_at_6" + ANCHOR_SUFFIX}
+        if set(r7_matched) != expected_r7:
+            raise ValueError("Missing r7 comparison arms")
+        followup_checks["r7_matched_arms"] = r7_matched
+        followup_checks["second_place_margins"] = {
+            name + ANCHOR_SUFFIX: {
+                row["case"]: row["ranked"][1]["score"] - row["ranked"][2]["score"]
+                for row in arms[name + ANCHOR_SUFFIX]["snapshots"][END_DAY]["cases"]
+                if row["case"] in ("older_authoritative", "newer_authoritative")
+            }
+            for name in ("corrected_daily_clean", "migrate_at_5", "migrate_at_6")
+        }
+    return {**measured, **followup_checks, "queries_beacon_registry_0_97": changed_queries,
             "switch_days": list(switches), "python_version": sys.version,
             "numpy_version": ranker.np.__version__, "r6_matched_arms": matched,
             "pre_switch_bytes_equal_to_legacy_at_day": pre_switch_checks,
@@ -252,6 +271,17 @@ class DecaySwitchHorizonTest(unittest.TestCase):
                                           "beacon/registry": 0.97})
                     else:
                         self.assertEqual(after, before)
+
+    def test_day_six_switch_changes_beacon_top_two_at_point_97(self):
+        arms = run_anchor_sensitivity(switches=(5, 6))["arms"]
+        for day, beacon_second in ((5, "field-slip"), (6, "registry")):
+            with self.subTest(switch_day=day):
+                endpoint = arms[f"migrate_at_{day}" + ANCHOR_SUFFIX]["snapshots"][END_DAY]
+                cases = {row["case"]: row for row in endpoint["cases"]}
+                self.assertEqual(cases["newer_authoritative"]["top_k"],
+                                 ["beacon/units", f"beacon/{beacon_second}"])
+                self.assertEqual(cases["older_authoritative"]["top_k"],
+                                 ["kiln/units", "kiln/vendor"])
 
     def test_switch_horizon_changes_inherited_weights_and_mirrored_top_1(self):
         data = run_experiment()
@@ -318,6 +348,14 @@ if __name__ == "__main__":
             raise RuntimeError(f"Unexpected socket audit event: {event}")
 
     sys.addaudithook(block_network)
+    if sys.argv[1:2] == ["--anchor-followup-json"]:
+        if len(sys.argv) != 4:
+            sys.exit("Usage: test_decay_switch_horizon.py --anchor-followup-json R6 R7")
+        r6, r7 = (json.loads(Path(arg).read_bytes()) for arg in sys.argv[2:])
+        data = run_anchor_sensitivity(r6, switches=(5, 6), followup_prior=r7)
+        data["python_socket_audit_events"] = network_events
+        print(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False))
+        sys.exit(bool(network_events))
     if sys.argv[1:2] in (["--json"], ["--anchor-json"]):
         anchor_sensitivity = sys.argv[1] == "--anchor-json"
         if anchor_sensitivity and len(sys.argv) != 3:
