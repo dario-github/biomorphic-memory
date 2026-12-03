@@ -58,3 +58,19 @@ were 0.6298, 0.5521, and 0.5360 (second-place margin 0.0161). Kiln's were
 All six original-anchor endpoints matched R6, and all nine overlapping
 endpoints matched R8. Every pre-switch graph matched uninterrupted legacy
 byte-for-byte. These measurements apply to the fixed graph and query anchors.
+
+### Day-8 follow-up at beacon/registry similarity 0.97
+
+Legacy maintenance ran on days 1–7 and corrected maintenance on days 8–30.
+The preregistered ordered Top-2 held for both queries. Beacon ranked units,
+registry, and field slip at 0.6214, 0.5525, and 0.5259 (second-place margin
+0.0266). Kiln ranked units, vendor, and registry at 0.6229, 0.5656, and
+0.5256 (margin 0.0400). Both long-aged edges declined from 0.3245 with the
+day-7 switch to 0.2821 with the day-8 switch. Clean corrected and uninterrupted
+legacy finished at 0.4939 and 0.0001 respectively.
+
+Use `--day-eight-json /path/to/r6/measurements.json /path/to/r9/measurements.json`
+with the offline reproduction command. Seven original-anchor endpoints matched
+R6, and all eleven overlapping endpoints matched R9. All eight pre-switch
+graphs matched uninterrupted legacy byte-for-byte, and captured graph bytes
+agreed across anchor maps.
