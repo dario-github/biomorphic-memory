@@ -45,3 +45,16 @@ With only the beacon registry query-anchor similarity lowered from 1.00 to 0.97,
 Use `--anchor-json /path/to/round-6/measurements.json` with the reproduction command above. It checks five original-anchor endpoints against the archive and exports all nine endpoints plus the pre-switch and first-corrected graph snapshots for both 0.97 switches.
 
 With the same 0.97 anchor and a day-6 switch, beacon registry returned to the day-30 Top-2. Units scored 0.6376, registry 0.5518, and field slip 0.5463. Kiln kept units and vendor, with vendor ahead of registry by 0.0187. Each long-aged edge finished at 0.3659, between clean (0.4939) and full legacy (0.0001). Lift edges stayed at 0.4594. Use `--anchor-followup-json /path/to/r6/measurements.json /path/to/r7/measurements.json` to reproduce the five original-anchor reference endpoints and seven overlapping round-7 endpoints, then check the day-6 extension.
+
+### Day-7 follow-up at beacon/registry similarity 0.97
+
+On the same fixture, legacy maintenance ran on days 1–6 and corrected
+maintenance on days 7–30. The ordered Top-2 matched the day-6 switch:
+beacon units then registry, and kiln units then vendor. Beacon's three scores
+were 0.6298, 0.5521, and 0.5360 (second-place margin 0.0161). Kiln's were
+0.6311, 0.5651, and 0.5357 (margin 0.0294). Both long-aged edges weighed
+0.3245, down from 0.3659 at the day-6 switch despite unchanged Top-2.
+
+All six original-anchor endpoints matched R6, and all nine overlapping
+endpoints matched R8. Every pre-switch graph matched uninterrupted legacy
+byte-for-byte. These measurements apply to the fixed graph and query anchors.

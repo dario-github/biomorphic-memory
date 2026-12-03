@@ -149,7 +149,7 @@ def run_experiment(prior=None):
             "arms": arms}
 
 
-def run_anchor_sensitivity(prior=None, *, switches=(4, 5), followup_prior=None):
+def run_anchor_sensitivity(prior=None, *, switches=(4, 5), followup_prior=None, day_seven=False):
     sys.path.insert(0, str(ROOT))
     from src import q_value, spreading_activation as ranker
 
@@ -188,7 +188,8 @@ def run_anchor_sensitivity(prior=None, *, switches=(4, 5), followup_prior=None):
         ) for switch in switches},
     }
     arms, original_histories, matched = {}, {}, []
-    r7_matched = []
+    archive_matched = []
+    archive_round = "r8" if day_seven else "r7"
     pre_switch_checks, cross_map_checks = {}, {}
     for suffix, query_map in (("", queries), (ANCHOR_SUFFIX, changed_queries)):
         legacy_pre_graphs = {}
@@ -218,8 +219,8 @@ def run_anchor_sensitivity(prior=None, *, switches=(4, 5), followup_prior=None):
             if followup_prior is not None and arm_name in followup_prior["arms"]:
                 expected = followup_prior["arms"][arm_name]["snapshots"][str(END_DAY)]
                 if endpoint != expected:
-                    raise ValueError(f"r7 endpoint mismatch: {arm_name}")
-                r7_matched.append(arm_name)
+                    raise ValueError(f"{archive_round} endpoint mismatch: {arm_name}")
+                archive_matched.append(arm_name)
             if suffix:
                 if history != original_histories[name]:
                     raise ValueError(f"Graph bytes differ across anchor maps: {name}")
@@ -233,17 +234,18 @@ def run_anchor_sensitivity(prior=None, *, switches=(4, 5), followup_prior=None):
 
     followup_checks = {}
     if followup_prior is not None:
-        expected_r7 = set(arms) - {"migrate_at_6", "migrate_at_6" + ANCHOR_SUFFIX}
-        if set(r7_matched) != expected_r7:
-            raise ValueError("Missing r7 comparison arms")
-        followup_checks["r7_matched_arms"] = r7_matched
+        new_switch = "migrate_at_7" if day_seven else "migrate_at_6"
+        expected = set(arms) - {new_switch, new_switch + ANCHOR_SUFFIX}
+        if set(archive_matched) != expected:
+            raise ValueError(f"Missing {archive_round} comparison arms")
+        followup_checks[f"{archive_round}_matched_arms"] = archive_matched
         followup_checks["second_place_margins"] = {
             name + ANCHOR_SUFFIX: {
                 row["case"]: row["ranked"][1]["score"] - row["ranked"][2]["score"]
                 for row in arms[name + ANCHOR_SUFFIX]["snapshots"][END_DAY]["cases"]
                 if row["case"] in ("older_authoritative", "newer_authoritative")
             }
-            for name in ("corrected_daily_clean", "migrate_at_5", "migrate_at_6")
+            for name in ("corrected_daily_clean", *(f"migrate_at_{day}" for day in switches))
         }
     return {**measured, **followup_checks, "queries_beacon_registry_0_97": changed_queries,
             "switch_days": list(switches), "python_version": sys.version,
@@ -272,9 +274,9 @@ class DecaySwitchHorizonTest(unittest.TestCase):
                     else:
                         self.assertEqual(after, before)
 
-    def test_day_six_switch_changes_beacon_top_two_at_point_97(self):
-        arms = run_anchor_sensitivity(switches=(5, 6))["arms"]
-        for day, beacon_second in ((5, "field-slip"), (6, "registry")):
+    def test_early_switch_beacon_top_two_at_point_97(self):
+        arms = run_anchor_sensitivity(switches=(5, 6, 7))["arms"]
+        for day, beacon_second in ((5, "field-slip"), (6, "registry"), (7, "registry")):
             with self.subTest(switch_day=day):
                 endpoint = arms[f"migrate_at_{day}" + ANCHOR_SUFFIX]["snapshots"][END_DAY]
                 cases = {row["case"]: row for row in endpoint["cases"]}
@@ -348,11 +350,13 @@ if __name__ == "__main__":
             raise RuntimeError(f"Unexpected socket audit event: {event}")
 
     sys.addaudithook(block_network)
-    if sys.argv[1:2] == ["--anchor-followup-json"]:
+    if sys.argv[1:2] in (["--anchor-followup-json"], ["--day-seven-json"]):
+        day_seven = sys.argv[1] == "--day-seven-json"
         if len(sys.argv) != 4:
-            sys.exit("Usage: test_decay_switch_horizon.py --anchor-followup-json R6 R7")
-        r6, r7 = (json.loads(Path(arg).read_bytes()) for arg in sys.argv[2:])
-        data = run_anchor_sensitivity(r6, switches=(5, 6), followup_prior=r7)
+            sys.exit(f"Usage: test_decay_switch_horizon.py {sys.argv[1]} R6 PRIOR")
+        r6, archive = (json.loads(Path(arg).read_bytes()) for arg in sys.argv[2:])
+        data = run_anchor_sensitivity(r6, switches=(5, 6, 7) if day_seven else (5, 6),
+                                      followup_prior=archive, day_seven=day_seven)
         data["python_socket_audit_events"] = network_events
         print(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False))
         sys.exit(bool(network_events))
