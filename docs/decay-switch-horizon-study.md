@@ -94,3 +94,22 @@ synthetic fixture.
 ```sh
 bash ../memory-r8/offline-run.sh tests/test_decay_switch_horizon.py --day-nine-json ../memory-r6/measurements.json ../memory-r10/measurements.json
 ```
+
+### R12 follow-up — day 10 at the 0.97 beacon/registry anchor
+
+Legacy maintenance ran through day 9, followed by corrected maintenance
+on days 10–30. Both day-30 Top-2 orders matched the preregistered day-9
+reference. Beacon ranked units, registry, field slip (0.6047, 0.5536,
+0.5083). Kiln ranked units, vendor, registry (0.6066, 0.5667, 0.5080).
+Second-minus-third gaps were 0.0453 and 0.0587 respectively. Both
+long-aged edges fell from 0.2404 to 0.2008, between uninterrupted legacy
+(0.0001) and clean corrected maintenance (0.4939).
+
+All nine original-map endpoints matched R6, and all seven overlapping
+0.97 endpoints matched R11. All 12 pre-switch graphs matched uninterrupted
+legacy byte for byte. All captured graph bytes matched across anchor maps.
+These results describe the fixed synthetic fixture.
+
+```sh
+bash ../memory-r8/offline-run.sh tests/test_decay_switch_horizon.py --day-ten-json ../memory-r6/measurements.json ../memory-r11/measurements.json
+```
