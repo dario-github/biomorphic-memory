@@ -74,3 +74,23 @@ with the offline reproduction command. Seven original-anchor endpoints matched
 R6, and all eleven overlapping endpoints matched R9. All eight pre-switch
 graphs matched uninterrupted legacy byte-for-byte, and captured graph bytes
 agreed across anchor maps.
+
+### R11 follow-up: day 9 at the 0.97 beacon/registry anchor
+
+Switching on day 9 preserved the preregistered day-30 order from day 8.
+Beacon ranked units, registry, field-slip (0.6129, 0.5530, 0.5166).
+Kiln ranked units, vendor, registry (0.6147, 0.5661, 0.5163).
+The second-minus-third gaps widened from 0.0266 to 0.0364 for beacon
+and from 0.0400 to 0.0498 for kiln. Both long-aged weights fell from
+0.2821 to 0.2404, between uninterrupted legacy (0.0001) and clean
+corrected maintenance (0.4939).
+
+All eight original-map endpoints matched R6, and all six overlapping
+0.97 endpoints matched R10. For switches 5–9 under both maps, the
+pre-switch graph matched uninterrupted legacy byte for byte. Captured
+graph bytes also matched across maps. This result applies to the fixed
+synthetic fixture.
+
+```sh
+bash ../memory-r8/offline-run.sh tests/test_decay_switch_horizon.py --day-nine-json ../memory-r6/measurements.json ../memory-r10/measurements.json
+```

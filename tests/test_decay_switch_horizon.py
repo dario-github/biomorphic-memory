@@ -353,6 +353,7 @@ if __name__ == "__main__":
         "--anchor-followup-json": ((5, 6), "r7"),
         "--day-seven-json": ((5, 6, 7), "r8"),
         "--day-eight-json": ((5, 6, 7, 8), "r9"),
+        "--day-nine-json": ((5, 6, 7, 8, 9), "r10"),
     }
     if len(sys.argv) > 1 and sys.argv[1] in followups:
         switches, archive_round = followups[sys.argv[1]]
